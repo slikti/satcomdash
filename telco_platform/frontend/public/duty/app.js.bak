@@ -1,0 +1,129 @@
+// DutyBoard v3 — одинаковые карточки + статус-плашка
+(() => {
+  const elTech = document.getElementById('techList');
+  const elAbon = document.getElementById('abonList');
+  const elUpd  = document.getElementById('updated');
+  const elUpdF = document.getElementById('updatedFooter');
+  const qTech  = document.getElementById('searchTech');
+  const qAbon  = document.getElementById('searchAbon');
+  const onlyAv = document.getElementById('onlyAvailable');
+
+  let state = { tech:[], abon:[], lastUpdated:0 };
+
+  async function fetchState(){
+    const res = await fetch('/api/state', { cache:'no-store' });
+    const txt = await res.text();
+    state = JSON.parse(txt.replace(/^[^\[{]*/, '')); // защита от мусора перед JSON
+    render();
+  }
+
+  // куда постим флаг
+  const API = ['/api/set','/api/update','/api/flag','/api/toggle'];
+  async function setFlag(section, id, field, value){
+    const body = JSON.stringify({ section, id, field, value });
+    for (const u of API){
+      try { const r = await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body});
+            if (r.ok) return true; } catch(e){}
+    }
+    return false;
+  }
+
+  const badge = (txt,tone) =>
+    `<span class="db-pill ${tone||''}">${txt}</span>`;
+
+  function statusBadge(p){
+    if (p.sick)     return badge('Болеет','danger');
+    if (p.vacation) return badge('В отпуске','warn');
+    return badge('Доступен','ok');
+  }
+
+  function sw(section, p, field, label){
+    const id = `${section}-${p.id}-${field}`;
+    const checked = !!p[field];
+    return `
+      <label class="db-switch"><input id="${id}" type="checkbox" ${checked?'checked':''}>
+        <i></i><span>${label}</span>
+      </label>
+      <script>(function(){const el=document.getElementById('${id}'); if(!el)return;
+        el.onchange=async(e)=>{await (${setFlag.toString()} )('${section}','${p.id}','${field}',e.target.checked); (${fetchState.toString()})();};
+      })();</script>`;
+  }
+
+  function card(section, p){
+    // гарантируем булевые у абон отдела
+    ['sick','vacation','dutySaturday','connections','areaSatcom','areaDDcom','tv','internet'].forEach(k=>{
+      if(typeof p[k] !== 'boolean') p[k] = false;
+    });
+
+    return `
+    <div class="db-card">
+      <div class="db-head">
+        <div class="db-name">${p.name||'—'}</div>
+        <div class="db-status">${statusBadge(p)}</div>
+      </div>
+      <div class="db-grid">
+        ${sw(section,p,'sick','Болеет')}
+        ${sw(section,p,'vacation','В отпуске')}
+        ${sw(section,p,'dutySaturday','Дежурный в субботу')}
+        ${sw(section,p,'connections','Подключения')}
+        ${sw(section,p,'areaSatcom','Район: TD Satcom')}
+        ${sw(section,p,'areaDDcom','Район: TD DDcom')}
+        ${sw(section,p,'tv','Телевидение')}
+        ${sw(section,p,'internet','Интернет')}
+      </div>
+    </div>`;
+  }
+
+  function applyFilters(list, q){
+    const only = !!(onlyAv && onlyAv.checked);
+    const needle = (q||'').trim().toLowerCase();
+    return (list||[])
+      .filter(p => !needle || (p.name||'').toLowerCase().includes(needle))
+      .filter(p => !only || (!p.sick && !p.vacation));
+  }
+
+  function render(){
+    const tech = applyFilters(state.tech, qTech?.value);
+    const abon = applyFilters(state.abon, qAbon?.value);
+
+    if (elTech) elTech.innerHTML = tech.map(p => card('tech', p)).join('');
+    if (elAbon) elAbon.innerHTML = abon.map(p => card('abon', p)).join('');
+
+    const ts = state.lastUpdated ? new Date(state.lastUpdated).toLocaleString('ru-RU',{hour12:false}) : '—';
+    if (elUpd)  elUpd.textContent  = ts;
+    if (elUpdF) elUpdF.textContent = ts;
+  }
+
+  qTech && qTech.addEventListener('input', render);
+  qAbon && qAbon.addEventListener('input', render);
+  onlyAv && onlyAv.addEventListener('change', render);
+
+  // стили для переключателей/плашек (чтобы всё было ровно и одинаково)
+  const style = document.createElement('style');
+  style.textContent = `
+  .db-card{padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.05);box-sizing:border-box}
+  .db-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .db-name{font-weight:600}
+  .db-pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px}
+  .db-pill.ok{background:rgba(80,200,120,.18)}
+  .db-pill.warn{background:rgba(255,200,80,.22)}
+  .db-pill.danger{background:rgba(255,120,120,.22)}
+  .db-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:6px}
+  .db-switch{display:flex;align-items:center;gap:10px}
+  .db-switch input{appearance:none;width:38px;height:20px;border-radius:999px;background:rgba(255,255,255,.10);position:relative;outline:none;cursor:pointer}
+  .db-switch input+i{display:none}
+  .db-switch input::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:999px;background:#fff;transition:.15s}
+  .db-switch input:checked{background:rgba(80,200,120,.85)}
+  .db-switch input:checked::after{transform:translateX(18px)}
+  .db-switch span{opacity:.9}
+  /* важное, чтобы у абон-отдела ничего не "вылезало" в сетке из 2 колонок */
+  #abonList{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  #abonList .db-card{width:100%}
+  #abonList .db-head{position:static}
+  #abonList .db-status{position:static}
+  `;
+  document.head.appendChild(style);
+
+  fetchState();
+  setInterval(fetchState, 15000);
+})();

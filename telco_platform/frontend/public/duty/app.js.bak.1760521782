@@ -1,0 +1,112 @@
+(() => {
+  const elTech = document.getElementById('techList');
+  const elAbon = document.getElementById('abonList');
+  const elUpd  = document.getElementById('updated');
+  const elUpdF = document.getElementById('updatedFooter');
+  const qTech  = document.getElementById('searchTech');
+  const qAbon  = document.getElementById('searchAbon');
+  const onlyAv = document.getElementById('onlyAvailable');
+
+  let state = { tech:[], abon:[], lastUpdated:0 };
+
+  const LABEL = {
+    sick:'Болеет', vacation:'В отпуске', dutySaturday:'Дежурный в субботу',
+    connections:'Подключения', areaSatcom:'Район: TD Satcom',
+    areaDDcom:'Район: TD DDcom', tv:'Телевидение', internet:'Интернет'
+  };
+  // ВАЖНО: у техотдела тоже есть dutySaturday
+  const FIELDS = {
+    tech:['sick','vacation','dutySaturday','connections','areaSatcom','areaDDcom','tv','internet'],
+    abon:['sick','vacation','dutySaturday']
+  };
+
+  const API = ['/api/flag','/api/set','/api/update','/api/toggle'];
+  async function setFlag(section,id,field,value){
+    const body = JSON.stringify({ section,id,field,value });
+    for (const u of API){
+      try { const r = await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body});
+            if (r.ok) return true; } catch(_) {}
+    }
+    return false;
+  }
+
+  function fmt(ts){ return ts ? new Date(ts).toLocaleString('ru-RU',{hour12:false}) : '—'; }
+
+  function showErr(msg){
+    let pre = document.getElementById('dbg');
+    if (!pre){
+      pre = document.createElement('pre'); pre.id='dbg';
+      pre.style.cssText='white-space:pre-wrap;padding:8px;border:1px solid #f66;border-radius:10px;background:#2b2b2b;color:#f99;max-width:960px;margin:12px auto;font:12px/1.4 monospace;';
+      document.body.prepend(pre);
+    }
+    pre.textContent = msg;
+  }
+
+  async function load(){
+    try{
+      const r = await fetch('/api/state',{cache:'no-store'});
+      const txt = await r.text();
+      // убираем BOM/мусор перед JSON
+      state = JSON.parse(txt.replace(/^\uFEFF/,'').replace(/^[^\[{]*/, ''));
+      render();
+    }catch(e){
+      showErr('Ошибка загрузки/парсинга /api/state: ' + e.message);
+    }
+  }
+
+  function render(){
+    const q1 = (qTech?.value||'').trim().toLowerCase();
+    const q2 = (qAbon?.value||'').trim().toLowerCase();
+    const only = !!(onlyAv && onlyAv.checked);
+
+    const okPerson = (p,q) =>
+      (!q || p.name.toLowerCase().includes(q)) &&
+      (!only || (!p.sick && !p.vacation));
+
+    const badge = p => p.sick
+      ? '<span class="badge danger">Болеет</span>'
+      : (p.vacation ? '<span class="badge warn">В отпуске</span>' : '<span class="badge ok">Доступен</span>');
+
+    const mkCard = (section,p) => {
+      const toggles = FIELDS[section].map(field=>{
+        const id = `${section}-${p.id}-${field}`;
+        const checked = !!p[field];
+        return `<label class="switch switch--tight" style="margin:6px 8px 0 0;">
+          <input type="checkbox" id="${id}" ${checked?'checked':''}/>
+          <span class="slider"></span><span class="label">${LABEL[field]}</span>
+        </label>`;
+      }).join('');
+      return `<div class="card">
+        <div class="card__title">${p.name} ${badge(p)}</div>
+        <div class="toggles-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;">${toggles}</div>
+      </div>`;
+    };
+
+    const techHtml = (state.tech||[]).filter(p=>okPerson(p,q1)).map(p=>mkCard('tech',p)).join('');
+    const abonHtml = (state.abon||[]).filter(p=>okPerson(p,q2)).map(p=>mkCard('abon',p)).join('');
+
+    if (elTech) elTech.innerHTML = techHtml;
+    if (elAbon) elAbon.innerHTML = abonHtml;
+    if (elUpd)  elUpd.textContent  = fmt(state.lastUpdated);
+    if (elUpdF) elUpdF.textContent = fmt(state.lastUpdated);
+
+    // навешиваем обработчики
+    document.querySelectorAll('.card input[type=checkbox]').forEach(inp=>{
+      const m = inp.id.match(/^(tech|abon)-(.+?)-(sick|vacation|dutySaturday|connections|areaSatcom|areaDDcom|tv|internet)$/);
+      if (!m) return;
+      inp.onchange = async e => {
+        const [_, section, pid, field] = m;
+        const ok = await setFlag(section,pid,field,e.target.checked);
+        if (!ok) { e.target.checked = !e.target.checked; alert('Не удалось сохранить.'); }
+        else { load(); }
+      };
+    });
+  }
+
+  if (qTech)  qTech.addEventListener('input', render);
+  if (qAbon)  qAbon.addEventListener('input', render);
+  if (onlyAv) onlyAv.addEventListener('change', render);
+
+  load();
+  setInterval(load, 15000);
+})();

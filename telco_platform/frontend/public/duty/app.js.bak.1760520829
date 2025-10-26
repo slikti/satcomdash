@@ -1,0 +1,83 @@
+(()=> {
+  const elT = document.getElementById('techList');
+  const elA = document.getElementById('abonList');
+  const qT  = document.getElementById('searchTech');
+  const qA  = document.getElementById('searchAbon');
+  const onlyAv = document.getElementById('onlyAvailable');
+  const upd = document.getElementById('updated');
+  const updF= document.getElementById('updatedFooter');
+
+  let state = { tech:[], abon:[], lastUpdated:0 };
+  let filt  = { tech:'', abon:'', only:false };
+
+  async function load(){
+    const txt = await (await fetch('/api/state', {cache:'no-store'})).text();
+    state = JSON.parse(txt.replace(/^[^\[{]*/, '')); // на всякий случай срежем мусор/BOM
+    render();
+  }
+
+  const label = {
+    sick:'Болеет', vacation:'В отпуске', dutySaturday:'Дежурный в субботу',
+    connections:'Подключения', areaSatcom:'Район: TD Satcom',
+    areaDDcom:'Район: TD DDcom', tv:'Телевидение', internet:'Интернет'
+  };
+  const fieldsFor = s => s==='abon'
+    ? ['sick','vacation','dutySaturday']
+    : ['sick','vacation','connections','areaSatcom','areaDDcom','tv','internet'];
+
+  const status = p => p.sick ? 'Болеет' : (p.vacation ? 'В отпуске' : 'Доступен');
+
+  function card(section, p){
+    const sw = f => {
+      const chk = p[f] ? 'checked' : '';
+      return `<label class="switch switch--tight">
+        <input type="checkbox" data-section="${section}" data-id="${p.id}" data-field="${f}" ${chk}>
+        <span class="slider"></span><span class="label">${label[f]}</span>
+      </label>`;
+    };
+    return `<div class="card">
+      <div class="card__hdr"><div class="name">${p.name}</div><div class="status">${status(p)}</div></div>
+      <div class="toggles-grid">${fieldsFor(section).map(sw).join('')}</div>
+    </div>`;
+  }
+
+  function render(){
+    const tech = state.tech
+      .filter(p => (!filt.only || (!p.sick && !p.vacation)))
+      .filter(p => p.name.toLowerCase().includes(filt.tech));
+    const abon = state.abon
+      .filter(p => p.name.toLowerCase().includes(filt.abon));
+
+    elT.innerHTML = tech.map(p => card('tech', p)).join('');
+    elA.innerHTML = abon.map(p => card('abon', p)).join('');
+
+    const t = state.lastUpdated ? new Date(state.lastUpdated) : null;
+    const s = t ? t.toLocaleString('ru-RU',{hour12:false}) : '—';
+    if (upd)  upd.textContent  = s;
+    if (updF) updF.textContent = s;
+  }
+
+  document.addEventListener('change', async (e)=>{
+    const i = e.target.closest('input[type="checkbox"][data-id]');
+    if (!i) return;
+    const payload = {
+      section: i.dataset.section,
+      id:      i.dataset.id,
+      field:   i.dataset.field,
+      value:   i.checked
+    };
+    const r = await fetch('/api/flag', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    if (!r.ok) { i.checked = !i.checked; return; } // откат при ошибке
+    await load(); // обновим бейджи статуса
+  });
+
+  if (qT)  qT.addEventListener('input', e=>{ filt.tech = e.target.value.trim().toLowerCase(); render(); });
+  if (qA)  qA.addEventListener('input', e=>{ filt.abon = e.target.value.trim().toLowerCase(); render(); });
+  if (onlyAv) onlyAv.addEventListener('change', e=>{ filt.only = e.target.checked; render(); });
+
+  load();
+  setInterval(load, 15000);
+})();

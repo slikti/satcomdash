@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- ТЁМНАЯ ТЕМА + ПЕРЕМЕННЫЕ ---------- */
+:root{
+  color-scheme: dark;
+  --bg-0:#0b0f14; /* базовый фон */
+  --bg-1:#0e131a;
+  --fg-0:#f6f7fb; /* основной текст */
+  --fg-1:#c9cbd3; /* вторичный текст */
+  --glass:#ffffff0d; /* 6% белого */
+  --glass-2:#ffffff12; /* 7% белого */
+  --line-1:#ffffff26;  /* hairline */
+  --line-2:#ffffff12;
+  --accent-1:#60a5fa;  /* голубой акцент */
+  --accent-2:#a78bfa;  /* фиолетовый акцент */
+  --accent-3:#34d399;  /* мятный акцент */
+}
+
+/* ---------- БАЗА ---------- */
+html, body {
+  background: var(--bg-0);
+  color: var(--fg-0);
+  font-feature-settings: "ss01" on, "cv02" on;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100%;
+}
+
+/* Фоновая сцена: мягкий градиент + "жидкие" пятна + шум */
+body::before,
+body::after{
+  content:"";
+  position:fixed; inset:0; pointer-events:none; z-index:-1;
+}
+body::before{
+  /* большой градиент */
+  background:
+    radial-gradient(1200px 800px at 15% 10%, #0ea5e950 0%, transparent 60%),
+    radial-gradient(1000px 800px at 85% 20%, #9333ea33 0%, transparent 60%),
+    radial-gradient(900px 600px  at 50% 85%, #22c55e26 0%, transparent 60%),
+    linear-gradient(180deg, #0b0f14 0%, #0b0f14 60%, #0a0d12 100%);
+  filter: saturate(115%);
+}
+body::after{
+  /* кинематографический шум поверх */
+  background-image: url("data:image/svg+xml;utf8,\
+  <svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'>\
+    <filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' /></filter>\
+    <rect width='100%' height='100%' filter='url(%23n)' opacity='.035'/>\
+  </svg>");
+  background-size: 160px 160px;
+  mix-blend-mode: overlay;
+}
+
+/* ---------- ГЛАССО-ЭЛЕМЕНТЫ ---------- */
+@layer components {
+  .glass {
+    background: linear-gradient(180deg, var(--glass), var(--glass-2));
+    border: 1px solid transparent;
+    border-radius: 16px;
+    backdrop-filter: saturate(135%) blur(14px);
+    -webkit-backdrop-filter: saturate(135%) blur(14px);
+    /* градиентный hairline */
+    background-clip: padding-box;
+    position: relative;
+    box-shadow:
+      0 10px 30px rgba(0,0,0,.35),
+      inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .glass::before{
+    /* тонкий перелив по бордеру */
+    content:"";
+    position:absolute; inset:0; border-radius: inherit; padding:1px;
+    background: linear-gradient(180deg, var(--line-1), var(--line-2));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .card { @apply glass p-4 md:p-6; }
+  .shell { @apply max-w-[1400px] mx-auto px-4 md:px-8; }
+
+  .btn {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold transition;
+    background: linear-gradient(180deg, #ffffff22, #ffffff14);
+    border: 1px solid rgba(255,255,255,.12);
+    backdrop-filter: blur(8px);
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: linear-gradient(180deg, #60a5fa33, #60a5fa22);
+    border-color: #60a5fa55;
+    box-shadow: 0 8px 20px #60a5fa33, inset 0 1px 0 #ffffff33;
+  }
+
+  .input, .select, .textarea {
+    @apply w-full rounded-xl px-3 py-2 outline-none;
+    background: linear-gradient(180deg, #ffffff14, #ffffff0a);
+    border: 1px solid rgba(255,255,255,.12);
+    color: var(--fg-0);
+  }
+  .input::placeholder, .textarea::placeholder { color: var(--fg-1); }
+
+  .muted { color: var(--fg-1); }
+}
+
+/* Деликатные ссылки */
+a { color: var(--accent-1); }
+
+/* Системные элементы Tailwind подстраиваем под стекло */
+input, textarea, select { @apply input; }
+button { @apply btn; }

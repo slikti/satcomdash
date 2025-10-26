@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Карта районов — DutyBoard</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"/>
+</head>
+<body>
+  <div class="shell header">
+    <div class="brand"><div class="dot"></div><h1>Карта районов</h1></div>
+    <div class="header-actions">
+      <a class="link" href="index.html">← Назад</a>
+      <button id="saveBtn" class="btn">Сохранить</button>
+    </div>
+  </div>
+
+  <div class="shell panel" style="height: calc(100vh - 160px);">
+    <div class="panel-head" style="margin-bottom:10px;">
+      <div class="toolbar">
+        <input id="areaName" class="search" placeholder="Название района (для нового полигона)"/>
+        <span class="muted">Нарисуйте полигон на карте и задайте название.</span>
+      </div>
+    </div>
+    <div id="map" style="height: calc(100% - 50px); border-radius:14px; overflow:hidden;"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+  <script src="areas.js" type="module"></script>
+</body>
+</html>

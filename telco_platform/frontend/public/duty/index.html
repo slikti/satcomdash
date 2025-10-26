@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DutyBoard v3</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg"><div class="bg-gradient"></div><div class="noise"></div></div>
+
+  <header class="shell header">
+    <div class="brand"><div class="dot"></div><h1>DutyBoard</h1><span class="pill">v3</span></div>
+    <div class="header-actions">
+      <a class="link" href="areas.html" title="Разметка районов">Карта районов</a>
+      <span id="updated" class="muted">обновление…</span>
+    </div>
+  </header>
+
+  <main class="shell grid">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Техотдел</h2>
+        <div class="toolbar">
+          <input id="searchTech" class="search" placeholder="Поиск по фамилии…" />
+          <label class="switch">
+            <input type="checkbox" id="onlyAvailable">
+            <span class="slider"></span>
+            <span class="label">Только доступные</span>
+          </label>
+        </div>
+      </div>
+      <div id="techList" class="cards cards--tech"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Абонентский отдел</h2>
+        <div class="toolbar">
+          <input id="searchAbon" class="search" placeholder="Поиск по фамилии…" />
+        </div>
+      </div>
+      <div class="hint">Отметьте дежурных в субботу</div>
+      <div id="abonList" class="cards"></div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <span class="muted">© DutyBoard • тёмный стеклянный интерфейс</span>
+    <span class="muted">последнее обновление: <span id="updatedFooter">—</span></span>
+  </footer>
+
+<script>(function(){function box(t){var p=document.getElementById("dbg");if(!p){p=document.createElement("pre");p.id="dbg";p.style="white-space:pre-wrap;padding:8px;border:1px solid #f66;border-radius:10px;background:#2b2b2b;color:#f99;max-width:960px;margin:12px auto;font:12px/1.4 monospace;";document.body.prepend(p)}p.textContent=t}window.addEventListener("error",e=>box("JS error: "+e.message));window.addEventListener("unhandledrejection",e=>box("Promise error: "+(e.reason&&e.reason.message?e.reason.message:e.reason)));})();</script>
+<script src="/app.js?v=pills-all" defer></script>
+</body>
+</html>

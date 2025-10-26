@@ -1,0 +1,156 @@
+(() => {
+  const $id = (x) => document.getElementById(x);
+
+  const elTech = $id('techList');
+  const elAbon = $id('abonList');
+  const elUpd  = $id('updated');
+  const elUpdF = $id('updatedFooter');
+  const qTech  = $id('searchTech');
+  const qAbon  = $id('searchAbon');
+  const onlyAv = $id('onlyAvailable');
+
+  const LABEL = {
+    sick:'Болеет',
+    vacation:'В отпуске',
+    dutySaturday:'Дежурный в субботу',
+    connections:'Подключения',
+    areaSatcom:'Район: TD Satcom',
+    areaDDcom:'Район: TD DDcom',
+    tv:'Телевидение',
+    internet:'Интернет',
+  };
+
+  // какие тумблеры у кого (добавили dutySaturday и в техотдел)
+  const FIELDS = {
+    tech:['sick','vacation','dutySaturday','connections','areaSatcom','areaDDcom','tv','internet'],
+    abon:['sick','vacation','dutySaturday'],
+  };
+
+  // API с запасными путями
+  const API = ['/api/flag','/api/set','/api/update','/api/toggle'];
+  async function setFlag(section,id,field,value){
+    const body = JSON.stringify({ section,id,field,value });
+    for (const u of API){
+      try {
+        const r = await fetch(u,{ method:'POST', headers:{'Content-Type':'application/json'}, body });
+        if (r.ok) return true;
+      } catch(_) {}
+    }
+    return false;
+  }
+
+  let state = { tech:[], abon:[], lastUpdated:0 };
+
+  async function load(){
+    try{
+      const r = await fetch('/api/state', { cache:'no-store' });
+      const txt = await r.text();
+      state = JSON.parse(txt.replace(/^[^\[{]*/, ''));   // защита от префиксов/BOM
+      render();
+    }catch(e){
+      showErr('Ошибка загрузки/парсинга /api/state: '+e.message);
+    }
+  }
+
+  function fmt(ts){ return ts ? new Date(ts).toLocaleString('ru-RU',{hour12:false}) : '—'; }
+  function showErr(msg){
+    let pre = document.getElementById('dbg');
+    if (!pre){
+      pre = document.createElement('pre'); pre.id='dbg';
+      pre.style.cssText='white-space:pre-wrap;padding:8px;border:1px solid #f66;border-radius:10px;background:#2b2b2b;color:#f99;max-width:960px;margin:12px auto;font:12px/1.4 monospace;';
+      document.body.prepend(pre);
+    }
+    pre.textContent = msg;
+  }
+
+  function pill(txt,tone){
+    return `<span class="badge ${tone||''}">${txt}</span>`;
+  }
+  function statusPill(p){
+    if (p.sick) return pill('Болеет','danger');
+    if (p.vacation) return pill('В отпуске','warn');
+    return pill('Доступен','ok');
+  }
+
+  function sw(section,p,field){
+    const id = `${section}-${p.id}-${field}`;
+    const checked = !!p[field];
+    return `
+      <label class="switch switch--tight" title="${LABEL[field]}">
+        <input type="checkbox" id="${id}" data-section="${section}" data-id="${p.id}" data-field="${field}" ${checked?'checked':''}>
+        <span class="slider"></span><span class="label">${LABEL[field]}</span>
+      </label>`;
+  }
+
+  function card(section,p){
+    const fields = FIELDS[section];
+    const grid = fields.map(f => sw(section,p,f)).join('');
+    return `
+      <div class="card">
+        <div class="card__head">
+          <div class="card__title">${p.name}</div>
+          <div class="card__badges">${statusPill(p)}</div>
+        </div>
+        <div class="toggles-grid">${grid}</div>
+      </div>`;
+  }
+
+  function render(){
+    // фильтры
+    const techQ = (qTech?.value||'').trim().toLowerCase();
+    const abonQ = (qAbon?.value||'').trim().toLowerCase();
+
+    const tech = state.tech.filter(p =>
+      (!onlyAv?.checked || (!p.sick && !p.vacation)) &&
+      (!techQ || p.name.toLowerCase().includes(techQ))
+    );
+    const abon = state.abon.filter(p =>
+      (!onlyAv?.checked || (!p.sick && !p.vacation)) &&
+      (!abonQ || p.name.toLowerCase().includes(abonQ))
+    );
+
+    elTech.innerHTML = tech.map(p => card('tech',p)).join('') || '';
+    elAbon.innerHTML = abon.map(p => card('abon',p)).join('') || '';
+
+    if (elUpd)  elUpd.textContent  = fmt(state.lastUpdated);
+    if (elUpdF) elUpdF.textContent = fmt(state.lastUpdated);
+  }
+
+  // делегирование изменений тумблеров
+  function onToggle(e){
+    const t = e.target;
+    if (t && t.matches('input[type="checkbox"][data-field]')){
+      const section = t.dataset.section;
+      const id      = t.dataset.id;
+      const field   = t.dataset.field;
+      const val     = t.checked;
+
+      // локально меняем состояние (чтобы не дёргалось), потом пробуем сохранить
+      const arr = state[section] || [];
+      const i = arr.findIndex(p => p.id === id);
+      if (i !== -1){ arr[i][field] = val; render(); }
+
+      setFlag(section,id,field,val).then(ok=>{
+        if (!ok){
+          // откат в UI, если бэкенд не принял
+          if (i !== -1){ arr[i][field] = !val; render(); }
+          alert('Не удалось сохранить');
+        } else {
+          // обновим lastUpdated
+          state.lastUpdated = Date.now();
+          if (elUpd)  elUpd.textContent  = fmt(state.lastUpdated);
+          if (elUpdF) elUpdF.textContent = fmt(state.lastUpdated);
+        }
+      });
+    }
+  }
+
+  elTech.addEventListener('change', onToggle);
+  elAbon.addEventListener('change', onToggle);
+  qTech && qTech.addEventListener('input', render);
+  qAbon && qAbon.addEventListener('input', render);
+  onlyAv && onlyAv.addEventListener('change', render);
+
+  load();
+  setInterval(load, 15000);
+})();
